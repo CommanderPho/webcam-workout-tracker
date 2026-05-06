@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BicepTracker — AI Rep Counter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* === DESIGN TOKENS === */
+:root, [data-theme="light"] {
+  --color-bg: #f7f6f2;
+  --color-surface: #f9f8f5;
+  --color-surface-2: #fbfbf9;
+  --color-surface-offset: #f3f0ec;
+  --color-surface-dynamic: #e6e4df;
+  --color-divider: #dcd9d5;
+  --color-border: #d4d1ca;
+  --color-text: #28251d;
+  --color-text-muted: #7a7974;
+  --color-text-faint: #bab9b4;
+  --color-primary: #01696f;
+  --color-primary-hover: #0c4e54;
+  --color-success: #437a22;
+  --color-success-highlight: #d4dfcc;
+  --color-warning: #964219;
+  --color-error: #a12c7b;
+  --color-orange: #da7101;
+  --shadow-sm: 0 1px 2px oklch(0.2 0.01 80 / 0.06);
+  --shadow-md: 0 4px 12px oklch(0.2 0.01 80 / 0.08);
+  --shadow-lg: 0 12px 32px oklch(0.2 0.01 80 / 0.12);
+  --radius-sm: 0.375rem; --radius-md: 0.5rem; --radius-lg: 0.75rem; --radius-xl: 1rem; --radius-full: 9999px;
+  --transition-interactive: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --font-body: 'Inter', 'Helvetica Neue', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+  --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+  --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+  --space-12: 3rem; --space-16: 4rem; --space-20: 5rem;
+}
+[data-theme="dark"] {
+  --color-bg: #111110;
+  --color-surface: #1a1918;
+  --color-surface-2: #201f1d;
+  --color-surface-offset: #1d1c1a;
+  --color-surface-dynamic: #2d2c2a;
+  --color-divider: #262523;
+  --color-border: #333230;
+  --color-text: #cdccca;
+  --color-text-muted: #797876;
+  --color-text-faint: #4a4948;
+  --color-primary: #4f98a3;
+  --color-primary-hover: #227f8b;
+  --color-success: #6daa45;
+  --color-success-highlight: #3a4435;
+  --color-warning: #bb653b;
+  --color-error: #d163a7;
+  --color-orange: #fdab43;
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.25);
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.35);
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.45);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --color-bg:#111110; --color-surface:#1a1918; --color-surface-2:#201f1d; --color-surface-offset:#1d1c1a; --color-surface-dynamic:#2d2c2a; --color-divider:#262523; --color-border:#333230; --color-text:#cdccca; --color-text-muted:#797876; --color-text-faint:#4a4948; --color-primary:#4f98a3; --color-primary-hover:#227f8b; --color-success:#6daa45; --color-success-highlight:#3a4435; --color-warning:#bb653b; --color-error:#d163a7; --color-orange:#fdab43; } }
+
+/* === BASE === */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; scroll-behavior: smooth; }
+body { min-height: 100dvh; font-family: var(--font-body); font-size: var(--text-base); color: var(--color-text); background-color: var(--color-bg); display: flex; flex-direction: column; }
+img, video, canvas { display: block; max-width: 100%; }
+button { cursor: pointer; background: none; border: none; font: inherit; color: inherit; }
+a, button, input { transition: color var(--transition-interactive), background var(--transition-interactive), border-color var(--transition-interactive), box-shadow var(--transition-interactive), opacity var(--transition-interactive); }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: var(--radius-sm); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* === LAYOUT === */
+.app-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 10;
+}
+.logo { display: flex; align-items: center; gap: var(--space-3); }
+.logo-icon { width: 32px; height: 32px; flex-shrink: 0; }
+.logo-text { font-size: var(--text-lg); font-weight: 700; letter-spacing: -0.02em; }
+.logo-text span { color: var(--color-primary); }
+.header-actions { display: flex; align-items: center; gap: var(--space-3); }
+.theme-btn { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); color: var(--color-text-muted); }
+.theme-btn:hover { background: var(--color-surface-offset); color: var(--color-text); }
+
+.main-layout {
+  display: grid; grid-template-columns: 1fr 320px; gap: var(--space-6);
+  padding: var(--space-6); flex: 1; max-width: 1400px; margin: 0 auto; width: 100%;
+}
+@media (max-width: 900px) { .main-layout { grid-template-columns: 1fr; } }
+
+/* === VIDEO PANEL === */
+.camera-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  display: flex; flex-direction: column;
+}
+.camera-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+.camera-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.status-badge {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-xs); font-weight: 500; padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full); background: var(--color-surface-offset);
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-faint); }
+.status-badge.active .status-dot { background: var(--color-success); animation: pulse-dot 1.5s ease-in-out infinite; }
+.status-badge.active { background: var(--color-success-highlight); color: var(--color-success); }
+@keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.85)} }
+
+.video-wrapper {
+  position: relative; background: #000; flex: 1;
+  display: flex; align-items: center; justify-content: center; min-height: 360px;
+}
+#webcam { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+#overlay-canvas {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  transform: scaleX(-1); pointer-events: none;
+}
+.video-placeholder {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-4); color: var(--color-text-muted); padding: var(--space-8);
+  background: color-mix(in oklch, var(--color-bg) 30%, #000);
+}
+.video-placeholder svg { width: 56px; height: 56px; opacity: 0.4; }
+.video-placeholder p { font-size: var(--text-sm); text-align: center; max-width: 30ch; }
+.camera-footer {
+  padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border);
+  display: flex; gap: var(--space-3); align-items: center;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-5); border-radius: var(--radius-md);
+  font-size: var(--text-sm); font-weight: 600; line-height: 1; min-height: 38px;
+}
+.btn-primary { background: var(--color-primary); color: #fff; }
+.btn-primary:hover { background: var(--color-primary-hover); }
+.btn-secondary { background: var(--color-surface-offset); color: var(--color-text); border: 1px solid var(--color-border); }
+.btn-secondary:hover { background: var(--color-surface-dynamic); }
+.btn-danger { background: color-mix(in oklch, var(--color-error) 15%, var(--color-surface-offset)); color: var(--color-error); }
+.btn-danger:hover { background: color-mix(in oklch, var(--color-error) 25%, var(--color-surface-offset)); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Angle display inside video */
+.angle-overlay {
+  position: absolute; bottom: var(--space-3); left: var(--space-3); right: var(--space-3);
+  display: flex; gap: var(--space-2);
+  pointer-events: none;
+}
+.angle-chip {
+  flex: 1; backdrop-filter: blur(12px); background: oklch(0 0 0 / 0.65);
+  border: 1px solid oklch(1 0 0 / 0.1);
+  border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.angle-chip-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: oklch(1 0 0 / 0.5); }
+.angle-chip-value { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 700; color: #fff; }
+.phase-indicator {
+  position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%);
+  backdrop-filter: blur(12px); background: oklch(0 0 0 / 0.65);
+  border: 1px solid oklch(1 0 0 / 0.1);
+  border-radius: var(--radius-full); padding: var(--space-1) var(--space-4);
+  font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+  color: #fff; pointer-events: none; opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.phase-indicator.visible { opacity: 1; }
+.phase-indicator.up { border-color: color-mix(in oklch, var(--color-primary) 60%, transparent); color: var(--color-primary); }
+.phase-indicator.down { border-color: color-mix(in oklch, var(--color-warning) 60%, transparent); color: var(--color-warning); }
+.phase-indicator.complete { border-color: color-mix(in oklch, var(--color-success) 60%, transparent); color: var(--color-success); }
+
+/* === STATS PANEL === */
+.stats-panel { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.stats-card {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl); overflow: hidden; box-shadow: var(--shadow-sm);
+}
+.stats-card-header {
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.stats-card-title { font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted); }
+.stats-card-body { padding: 0 var(--space-5) var(--space-4); }
+
+.rep-counter {
+  font-family: var(--font-mono); font-size: 5rem; font-weight: 700; line-height: 1;
+  color: var(--color-primary); text-align: center;
+  padding: var(--space-6) var(--space-5) var(--space-4);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rep-counter.bump { transform: scale(1.2); }
+
+.set-info { display: flex; gap: var(--space-4); padding: 0 var(--space-5) var(--space-5); }
+.set-chip {
+  flex: 1; background: var(--color-surface-offset); border-radius: var(--radius-lg);
+  padding: var(--space-3); text-align: center;
+}
+.set-chip-label { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 500; }
+.set-chip-value { font-family: var(--font-mono); font-size: var(--text-lg); font-weight: 700; color: var(--color-text); margin-top: 2px; }
+
+.angle-bars { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-5) var(--space-5); }
+.angle-bar-row { display: flex; flex-direction: column; gap: var(--space-2); }
+.angle-bar-label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.angle-bar-label { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 500; }
+.angle-bar-val { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 700; color: var(--color-text); }
+.angle-bar-track { height: 6px; background: var(--color-surface-offset); border-radius: var(--radius-full); overflow: hidden; }
+.angle-bar-fill { height: 100%; border-radius: var(--radius-full); transition: width 0.15s ease, background 0.3s ease; background: var(--color-primary); }
+.angle-bar-fill.extended { background: var(--color-warning); }
+.angle-bar-fill.flexed { background: var(--color-success); }
+
+.history-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-5) var(--space-4); }
+.history-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  background: var(--color-surface-offset); font-size: var(--text-xs);
+}
+.history-item .set-num { font-weight: 700; color: var(--color-primary); }
+.history-item .reps-val { font-family: var(--font-mono); font-weight: 700; color: var(--color-text); }
+.history-item .time-val { color: var(--color-text-muted); }
+
+.settings-grid { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.setting-label { font-size: var(--text-sm); color: var(--color-text); }
+.setting-label small { display: block; font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 2px; }
+.number-input {
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.num-btn {
+  width: 28px; height: 28px; border-radius: var(--radius-sm); font-size: var(--text-base); font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-surface-offset); color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+.num-btn:hover { background: var(--color-surface-dynamic); }
+.num-val { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 700; min-width: 28px; text-align: center; color: var(--color-text); }
+
+/* loading indicator */
+.loading-bar {
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--color-surface-dynamic);
+  overflow: hidden; display: none;
+}
+.loading-bar.active { display: block; }
+.loading-bar-fill {
+  height: 100%; width: 30%; background: var(--color-primary);
+  animation: loading-sweep 1.2s ease-in-out infinite;
+  border-radius: var(--radius-full);
+}
+@keyframes loading-sweep { 0%{transform:translateX(-100%)} 100%{transform:translateX(400%)} }
+
+/* toast */
+.toast {
+  position: fixed; bottom: var(--space-6); left: 50%; transform: translateX(-50%) translateY(80px);
+  background: var(--color-text); color: var(--color-bg);
+  padding: var(--space-3) var(--space-5); border-radius: var(--radius-full);
+  font-size: var(--text-sm); font-weight: 600; pointer-events: none;
+  transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease;
+  opacity: 0; z-index: 100; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* rep flash */
+@keyframes rep-flash { 0%{opacity:1} 100%{opacity:0} }
+.rep-flash {
+  position: absolute; inset: 0; pointer-events: none;
+  background: color-mix(in oklch, var(--color-success) 20%, transparent);
+  border-radius: inherit; opacity: 0;
+}
+.rep-flash.animate { animation: rep-flash 0.5s ease-out forwards; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">
+    <svg class="logo-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="BicepTracker logo">
+      <rect width="32" height="32" rx="8" fill="currentColor" fill-opacity="0.08"/>
+      <!-- Arm silhouette / bicep icon -->
+      <path d="M8 22 C8 22 10 14 14 12 C16 11 18 11.5 20 13 C22 14.5 22 17 20 19 C19 20 17.5 20.5 16 20 L16 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M14 12 C14 12 12 10 13 8 C14 6 16 6 17 7" stroke="var(--color-primary)" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <circle cx="20" cy="16" r="3" fill="var(--color-primary)" opacity="0.25"/>
+    </svg>
+    <span class="logo-text">Bicep<span>Tracker</span></span>
+  </div>
+  <div class="header-actions">
+    <div id="status-badge" class="status-badge">
+      <span class="status-dot"></span>
+      <span id="status-text">Idle</span>
+    </div>
+    <button class="theme-btn" data-theme-toggle aria-label="Toggle theme">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="main-layout">
+  <!-- Camera Panel -->
+  <div class="camera-panel">
+    <div class="loading-bar" id="loading-bar"><div class="loading-bar-fill"></div></div>
+    <div class="camera-header">
+      <span class="camera-title">Camera Feed</span>
+      <span id="camera-status-badge" class="status-badge">
+        <span class="status-dot"></span>
+        <span>No Camera</span>
+      </span>
+    </div>
+
+    <div class="video-wrapper">
+      <video id="webcam" autoplay muted playsinline></video>
+      <canvas id="overlay-canvas"></canvas>
+
+      <div class="video-placeholder" id="placeholder">
+        <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="4" y="10" width="48" height="36" rx="4"/>
+          <circle cx="28" cy="28" r="9"/>
+          <circle cx="28" cy="28" r="3" fill="currentColor" stroke="none"/>
+          <circle cx="44" cy="16" r="3" fill="currentColor" stroke="none"/>
+        </svg>
+        <p>Start the camera to begin tracking your bicep curls with AI pose detection.</p>
+        <button class="btn btn-primary" id="placeholder-start-btn" onclick="startCamera()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Start Camera
+        </button>
+      </div>
+
+      <div class="angle-overlay" id="angle-overlay" style="display:none">
+        <div class="angle-chip">
+          <div class="angle-chip-label">Left Arm</div>
+          <div class="angle-chip-value" id="left-angle-display">—°</div>
+        </div>
+        <div class="angle-chip">
+          <div class="angle-chip-label">Right Arm</div>
+          <div class="angle-chip-value" id="right-angle-display">—°</div>
+        </div>
+      </div>
+      <div class="phase-indicator" id="phase-indicator">UP</div>
+      <div class="rep-flash" id="rep-flash"></div>
+    </div>
+
+    <div class="camera-footer">
+      <button class="btn btn-primary" id="start-btn" onclick="startCamera()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start
+      </button>
+      <button class="btn btn-secondary" id="stop-btn" onclick="stopCamera()" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+        Stop
+      </button>
+      <button class="btn btn-secondary" id="new-set-btn" onclick="startNewSet()" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        New Set
+      </button>
+      <button class="btn btn-danger" onclick="resetAll()" style="margin-left:auto">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Panel -->
+  <div class="stats-panel">
+
+    <!-- Rep Counter -->
+    <div class="stats-card">
+      <div class="stats-card-header">
+        <span class="stats-card-title">Current Set</span>
+        <span id="set-label" style="font-size:var(--text-xs); color:var(--color-text-muted); font-weight:600">Set 1</span>
+      </div>
+      <div class="rep-counter" id="rep-counter" aria-live="polite">0</div>
+      <div class="set-info">
+        <div class="set-chip">
+          <div class="set-chip-label">Total Sets</div>
+          <div class="set-chip-value" id="total-sets">0</div>
+        </div>
+        <div class="set-chip">
+          <div class="set-chip-label">Total Reps</div>
+          <div class="set-chip-value" id="total-reps">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Angle Meters -->
+    <div class="stats-card">
+      <div class="stats-card-header">
+        <span class="stats-card-title">Elbow Angle</span>
+      </div>
+      <div class="angle-bars">
+        <div class="angle-bar-row">
+          <div class="angle-bar-label-row">
+            <span class="angle-bar-label">Left</span>
+            <span class="angle-bar-val" id="left-angle-bar-val">—°</span>
+          </div>
+          <div class="angle-bar-track">
+            <div class="angle-bar-fill" id="left-angle-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="angle-bar-row">
+          <div class="angle-bar-label-row">
+            <span class="angle-bar-label">Right</span>
+            <span class="angle-bar-val" id="right-angle-bar-val">—°</span>
+          </div>
+          <div class="angle-bar-track">
+            <div class="angle-bar-fill" id="right-angle-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <p style="font-size:var(--text-xs);color:var(--color-text-faint);margin-top:var(--space-1)">
+          0° = fully curled · 180° = fully extended
+        </p>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="stats-card">
+      <div class="stats-card-header">
+        <span class="stats-card-title">Settings</span>
+      </div>
+      <div class="settings-grid">
+        <div class="setting-row">
+          <div class="setting-label">
+            Curl Threshold
+            <small>Angle to count top of curl (°)</small>
+          </div>
+          <div class="number-input">
+            <button class="num-btn" onclick="adjustSetting('curlTop', -5)">−</button>
+            <span class="num-val" id="curl-top-val">50</span>
+            <button class="num-btn" onclick="adjustSetting('curlTop', 5)">+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            Extend Threshold
+            <small>Angle to count full extension (°)</small>
+          </div>
+          <div class="number-input">
+            <button class="num-btn" onclick="adjustSetting('extendMin', -5)">−</button>
+            <span class="num-val" id="extend-min-val">150</span>
+            <button class="num-btn" onclick="adjustSetting('extendMin', 5)">+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            Track Arm
+            <small>Which arm(s) to count</small>
+          </div>
+          <select id="arm-select" style="font-size:var(--text-xs); background:var(--color-surface-offset); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-1) var(--space-3); color:var(--color-text); cursor:pointer;">
+            <option value="both">Both</option>
+            <option value="left">Left only</option>
+            <option value="right">Right only</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="stats-card">
+      <div class="stats-card-header">
+        <span class="stats-card-title">Set History</span>
+      </div>
+      <ul class="history-list" id="history-list">
+        <li style="padding: var(--space-3) var(--space-5); font-size:var(--text-xs); color:var(--color-text-faint)">No sets recorded yet.</li>
+      </ul>
+    </div>
+
+  </div>
+</main>
+
+<div class="toast" id="toast" aria-live="assertive"></div>
+
+<!-- TensorFlow.js + MoveNet -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.16.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+
+<script>
+// === THEME TOGGLE ===
+(function(){
+  const t=document.querySelector('[data-theme-toggle]'),r=document.documentElement;
+  let d=r.getAttribute('data-theme')||'dark';
+  const icon=d=>'dark'===d?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
+  if(t){ t.innerHTML=icon(d); t.addEventListener('click',()=>{ d=d==='dark'?'light':'dark'; r.setAttribute('data-theme',d); t.innerHTML=icon(d); }); }
+})();
+
+// === STATE ===
+let detector = null, videoStream = null, animFrame = null;
+let isRunning = false;
+const state = {
+  reps: 0, currentSet: 1, totalReps: 0, totalSets: 0,
+  leftStage: 'down', rightStage: 'down',  // 'up' | 'down'
+  leftAngle: null, rightAngle: null,
+  settings: { curlTop: 50, extendMin: 150 },
+  history: [],
+  setStartTime: null,
+};
+
+// === DOM ===
+const video = document.getElementById('webcam');
+const canvas = document.getElementById('overlay-canvas');
+const ctx = canvas.getContext('2d');
+const repCounter = document.getElementById('rep-counter');
+const statusBadge = document.getElementById('status-badge');
+const statusText = document.getElementById('status-text');
+const camStatusBadge = document.getElementById('camera-status-badge');
+const placeholder = document.getElementById('placeholder');
+const angleOverlay = document.getElementById('angle-overlay');
+const phaseIndicator = document.getElementById('phase-indicator');
+const loadingBar = document.getElementById('loading-bar');
+const toast = document.getElementById('toast');
+const repFlash = document.getElementById('rep-flash');
+
+// === UTILS ===
+function showToast(msg, dur=2500) {
+  toast.textContent = msg; toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), dur);
+}
+function calcAngle(A, B, C) {
+  const BA = {x: A.x - B.x, y: A.y - B.y};
+  const BC = {x: C.x - B.x, y: C.y - B.y};
+  const dot = BA.x*BC.x + BA.y*BC.y;
+  const mag = Math.sqrt(BA.x**2+BA.y**2) * Math.sqrt(BC.x**2+BC.y**2);
+  return Math.round(Math.acos(Math.min(1,Math.max(-1,dot/mag))) * 180 / Math.PI);
+}
+function setStatus(label, active=false) {
+  statusText.textContent = label;
+  statusBadge.classList.toggle('active', active);
+}
+function flashRep() {
+  repFlash.classList.remove('animate');
+  void repFlash.offsetWidth;
+  repFlash.classList.add('animate');
+  repCounter.classList.add('bump');
+  setTimeout(() => repCounter.classList.remove('bump'), 200);
+}
+let phaseTimeout;
+function showPhase(phase) {
+  phaseIndicator.textContent = phase === 'up' ? '↑ CURL UP' : phase === 'down' ? '↓ EXTEND' : '✓ REP!';
+  phaseIndicator.className = 'phase-indicator visible ' + (phase==='rep' ? 'complete' : phase==='up' ? 'up' : 'down');
+  clearTimeout(phaseTimeout);
+  phaseTimeout = setTimeout(() => phaseIndicator.classList.remove('visible'), 1200);
+}
+
+// === REP LOGIC ===
+function processAngles(leftAngle, rightAngle) {
+  const armSetting = document.getElementById('arm-select').value;
+  const { curlTop, extendMin } = state.settings;
+  let repCounted = false;
+
+  function processArm(angle, side) {
+    if(angle == null) return;
+    const stageKey = side + 'Stage';
+    if(angle <= curlTop && state[stageKey] === 'down') {
+      state[stageKey] = 'up';
+      showPhase('up');
+    }
+    if(angle >= extendMin && state[stageKey] === 'up') {
+      state[stageKey] = 'down';
+      repCounted = true;
+    }
+  }
+
+  if(armSetting === 'both' || armSetting === 'left')  processArm(leftAngle,  'left');
+  if(armSetting === 'both' || armSetting === 'right') processArm(rightAngle, 'right');
+
+  if(repCounted) {
+    state.reps++;
+    state.totalReps++;
+    repCounter.textContent = state.reps;
+    document.getElementById('total-reps').textContent = state.totalReps;
+    flashRep(); showPhase('rep');
+  }
+}
+
+// === ANGLE BAR UPDATE ===
+function updateAngleBars(lAngle, rAngle) {
+  function updateBar(angle, barId, valId) {
+    const bar = document.getElementById(barId);
+    const val = document.getElementById(valId);
+    if(angle == null) { bar.style.width='0%'; val.textContent='—°'; bar.className='angle-bar-fill'; return; }
+    const pct = Math.min(100, angle/180*100);
+    bar.style.width = pct+'%';
+    val.textContent = angle+'°';
+    bar.className = 'angle-bar-fill ' + (angle <= state.settings.curlTop ? 'flexed' : angle >= state.settings.extendMin ? 'extended' : '');
+  }
+  updateBar(lAngle,'left-angle-bar','left-angle-bar-val');
+  updateBar(rAngle,'right-angle-bar','right-angle-bar-val');
+  document.getElementById('left-angle-display').textContent  = lAngle  != null ? lAngle+'°'  : '—°';
+  document.getElementById('right-angle-display').textContent = rAngle  != null ? rAngle+'°' : '—°';
+}
+
+// === SKELETON DRAWING ===
+// MoveNet keypoint indices
+const KP = { leftShoulder:5, rightShoulder:6, leftElbow:7, rightElbow:8, leftWrist:9, rightWrist:10 };
+const SKELETON_PAIRS = [[5,7],[7,9],[6,8],[8,10],[5,6]];
+function drawSkeleton(poses) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if(!poses || !poses.length) return;
+  const kps = poses[0].keypoints;
+  const minConf = 0.35;
+  const w = canvas.width, h = canvas.height;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(79,152,163,0.8)';
+  for(const [i,j] of SKELETON_PAIRS) {
+    if(kps[i].score < minConf || kps[j].score < minConf) continue;
+    ctx.beginPath();
+    ctx.moveTo(kps[i].x/video.videoWidth*w, kps[i].y/video.videoHeight*h);
+    ctx.lineTo(kps[j].x/video.videoWidth*w, kps[j].y/video.videoHeight*h);
+    ctx.stroke();
+  }
+  // Draw joints
+  for(const idx of Object.values(KP)) {
+    const kp = kps[idx];
+    if(!kp || kp.score < minConf) continue;
+    const cx = kp.x/video.videoWidth*w, cy = kp.y/video.videoHeight*h;
+    ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 2*Math.PI);
+    ctx.fillStyle = 'rgba(79,152,163,1)'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+// === DETECTION LOOP ===
+async function detectLoop() {
+  if(!isRunning) return;
+  if(video.readyState >= 2) {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    try {
+      const poses = await detector.estimatePoses(video, { flipHorizontal: false });
+      drawSkeleton(poses);
+      if(poses.length > 0) {
+        const kps = poses[0].keypoints;
+        const minConf = 0.35;
+        const ls = kps[KP.leftShoulder], le = kps[KP.leftElbow], lw = kps[KP.leftWrist];
+        const rs = kps[KP.rightShoulder], re = kps[KP.rightElbow], rw = kps[KP.rightWrist];
+        const lAngle = (ls.score>minConf&&le.score>minConf&&lw.score>minConf) ? calcAngle(ls,le,lw) : null;
+        const rAngle = (rs.score>minConf&&re.score>minConf&&rw.score>minConf) ? calcAngle(rs,re,rw) : null;
+        state.leftAngle = lAngle; state.rightAngle = rAngle;
+        updateAngleBars(lAngle, rAngle);
+        processAngles(lAngle, rAngle);
+        setStatus('Tracking', true);
+      } else {
+        updateAngleBars(null, null);
+        setStatus('No Pose', false);
+      }
+    } catch(e) {}
+  }
+  animFrame = requestAnimationFrame(detectLoop);
+}
+
+// === CAMERA CONTROLS ===
+async function startCamera() {
+  if(isRunning) return;
+  loadingBar.classList.add('active');
+  document.getElementById('start-btn').disabled = true;
+  setStatus('Loading…', false);
+  showToast('Loading AI model…');
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: { width:640, height:480, facingMode:'user' }, audio: false });
+    video.srcObject = videoStream;
+    await new Promise(r => video.onloadedmetadata = r);
+    camStatusBadge.innerHTML = '<span class="status-dot" style="background:var(--color-success)"></span><span>Live</span>';
+    camStatusBadge.classList.add('active');
+    placeholder.style.display = 'none';
+    angleOverlay.style.display = '';
+    if(!detector) {
+      const model = poseDetection.SupportedModels.MoveNet;
+      detector = await poseDetection.createDetector(model, { modelType: poseDetection.movenet.modelType.SINGLEPOSE_THUNDER });
+    }
+    isRunning = true;
+    state.setStartTime = Date.now();
+    if(!state.totalSets) { state.totalSets = 1; document.getElementById('total-sets').textContent = 1; }
+    loadingBar.classList.remove('active');
+    document.getElementById('start-btn').disabled = true;
+    document.getElementById('stop-btn').disabled = false;
+    document.getElementById('new-set-btn').disabled = false;
+    setStatus('Tracking', true);
+    detectLoop();
+    showToast('Camera ready — start curling!');
+  } catch(err) {
+    loadingBar.classList.remove('active');
+    document.getElementById('start-btn').disabled = false;
+    setStatus('Error', false);
+    if(err.name === 'NotAllowedError') showToast('Camera permission denied.', 4000);
+    else showToast('Could not start camera: ' + err.message, 4000);
+  }
+}
+
+function stopCamera() {
+  isRunning = false;
+  cancelAnimationFrame(animFrame);
+  if(videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+  video.srcObject = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  placeholder.style.display = '';
+  angleOverlay.style.display = 'none';
+  camStatusBadge.innerHTML = '<span class="status-dot"></span><span>No Camera</span>';
+  camStatusBadge.classList.remove('active');
+  document.getElementById('start-btn').disabled = false;
+  document.getElementById('stop-btn').disabled = true;
+  document.getElementById('new-set-btn').disabled = true;
+  setStatus('Stopped', false);
+  updateAngleBars(null, null);
+}
+
+function startNewSet() {
+  if(state.reps > 0) {
+    // Save history
+    const elapsed = state.setStartTime ? Math.round((Date.now()-state.setStartTime)/1000) : 0;
+    state.history.unshift({ set: state.currentSet, reps: state.reps, time: elapsed });
+    if(state.history.length > 10) state.history.pop();
+    renderHistory();
+  }
+  state.reps = 0;
+  state.currentSet++;
+  state.totalSets++;
+  state.leftStage = 'down'; state.rightStage = 'down';
+  state.setStartTime = Date.now();
+  repCounter.textContent = '0';
+  document.getElementById('set-label').textContent = 'Set '+state.currentSet;
+  document.getElementById('total-sets').textContent = state.totalSets;
+  showToast('Set '+state.currentSet+' started!');
+}
+
+function resetAll() {
+  stopCamera();
+  state.reps=0; state.currentSet=1; state.totalReps=0; state.totalSets=0;
+  state.leftStage='down'; state.rightStage='down'; state.history=[];
+  repCounter.textContent='0';
+  document.getElementById('total-reps').textContent='0';
+  document.getElementById('total-sets').textContent='0';
+  document.getElementById('set-label').textContent='Set 1';
+  renderHistory(); showToast('Reset complete.');
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if(!state.history.length) {
+    list.innerHTML = '<li style="padding:var(--space-3) var(--space-5);font-size:var(--text-xs);color:var(--color-text-faint)">No sets recorded yet.</li>';
+    return;
+  }
+  list.innerHTML = state.history.map(h => {
+    const m = Math.floor(h.time/60), s = h.time%60;
+    return `<li class="history-item"><span class="set-num">Set ${h.set}</span><span class="reps-val">${h.reps} reps</span><span class="time-val">${m>0?m+'m ':''}${s}s</span></li>`;
+  }).join('');
+}
+
+// === SETTINGS ===
+const settingsConfig = { curlTop: {min:10,max:90,el:'curl-top-val'}, extendMin: {min:110,max:175,el:'extend-min-val'} };
+function adjustSetting(key, delta) {
+  const cfg = settingsConfig[key];
+  state.settings[key] = Math.min(cfg.max, Math.max(cfg.min, state.settings[key]+delta));
+  document.getElementById(cfg.el).textContent = state.settings[key];
+}
+// init
+document.getElementById('curl-top-val').textContent = state.settings.curlTop;
+document.getElementById('extend-min-val').textContent = state.settings.extendMin;
+</script>
+</body>
+</html>
