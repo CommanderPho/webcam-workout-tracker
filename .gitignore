@@ -7,5 +7,45 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv/
+venv/
 desktop.ini
+
+# Unity caches / generated (never commit)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Mm]emoryCaptures/
+[Bb]uild/
+[Bb]uilds/
+Recordings/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+CrashReports/
+sysinfo.txt
+
+# Unity local / machine-specific
+[Uu]ser[Ss]ettings/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# IDE / VCS local
+.idea/
+.plastic/
+.vs/
+*.swp
+*~

@@ -1,0 +1,70 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"git.ignoreLimitWarning": true,
+		"workbench.colorCustomizations": {
+			"editor.lineHighlightBackground": "#0d94882d",
+			"editor.lineHighlightBorder": "#2dd4bf1f",
+			"activityBar.background": "#042f2e",
+			"activityBar.foreground": "#5eead4",
+			"activityBar.inactiveForeground": "#ffffff3c",
+			"activityBar.activeBorder": "#f97316",
+			"activityBarBadge.background": "#f97316",
+			"activityBarBadge.foreground": "#042f2e",
+			"titleBar.activeBackground": "#0d9488",
+			"titleBar.activeForeground": "#042f2e",
+			"titleBar.inactiveBackground": "#0d94888e",
+			"titleBar.inactiveForeground": "#042f2eaa",
+			"statusBar.background": "#134e4a",
+			"statusBar.foreground": "#ccfbf1",
+			"statusBarItem.hoverBackground": "#f9731633",
+			"statusBarItem.remoteBackground": "#f97316",
+			"statusBarItem.remoteForeground": "#042f2e",
+			"tab.activeBorder": "#f97316",
+			"tab.activeBackground": "#0f3d3a",
+			"tab.inactiveBackground": "#042f2e",
+			"sideBar.background": "#063b39",
+			"sideBarSectionHeader.background": "#0f3d3a",
+			"sideBarSectionHeader.border": "#2dd4bf55",
+			"panel.background": "#042f2e",
+			"panel.border": "#2dd4bf33",
+			"scrollbarSlider.background": "#2dd4bf57",
+			"scrollbarSlider.hoverBackground": "#f9731682",
+			"scrollbarSlider.activeBackground": "#fb923cdf",
+			"focusBorder": "#f97316",
+			"badge.background": "#f97316",
+			"badge.foreground": "#042f2e"
+		},
+		"actionButtons": {
+			"commands": [
+				{
+					"name": "Tracker",
+					"tooltip": "Launch simple bicep curl tracker (bicep-tracker.html)",
+					"color": "#2dd4bf",
+					"useVsCodeApi": false,
+					"singleInstance": true,
+					"focus": true,
+					"cwd": "${workspaceFolder}",
+					"command": "uv run python main.py --page bicep-tracker.html"
+				},
+				{
+					"name": "Lumos",
+					"tooltip": "Launch Lumos 3D fog-defense workout game (index.html)",
+					"color": "#f97316",
+					"useVsCodeApi": false,
+					"singleInstance": true,
+					"focus": true,
+					"cwd": "${workspaceFolder}",
+					"command": "uv run python main.py --page index.html"
+				}
+			],
+			"defaultColor": "#ccfbf1",
+			"reloadButton": "↻",
+			"loadNpmCommands": false
+		}
+	}
+}

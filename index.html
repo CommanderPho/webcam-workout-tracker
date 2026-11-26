@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumos — Browser 3D Workout Fog Defense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="game/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-bleed 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Damage Vignette -->
+  <div id="damage-vignette" class="damage-vignette"></div>
+
+  <!-- Floating Rep Score Popups -->
+  <div id="rep-popups" class="rep-popups" aria-hidden="true"></div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <!-- Left: Vitals -->
+      <div class="hud-card vitals-card">
+        <div class="meter-row">
+          <div class="meter-header">
+            <span class="meter-label">Health</span>
+            <span id="hud-hp-val" class="meter-value">100</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-hp-bar" class="meter-fill hp-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="meter-row">
+          <div class="meter-header">
+            <span class="meter-label">Lumos Radius</span>
+            <span id="hud-lumos-val" class="meter-value">8.0m</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-lumos-bar" class="meter-fill lumos-fill" style="width: 40%"></div>
+          </div>
+        </div>
+        <div class="vitals-footer">
+          <span>Banished: <strong id="hud-banished">0</strong></span>
+          <span>Threat: <strong id="hud-difficulty">0%</strong></span>
+        </div>
+      </div>
+
+      <!-- Center: Score & Tony-Hawk Combo -->
+      <div class="hud-card score-card">
+        <div class="score-label">SCORE</div>
+        <div id="hud-score" class="score-value">0</div>
+        <div id="combo-container" class="combo-container">
+          <div class="combo-row">
+            <span id="hud-combo-count" class="combo-count">0 REP STREAK</span>
+            <span id="hud-combo-mult" class="combo-mult">x1</span>
+          </div>
+          <div class="combo-track">
+            <div id="hud-combo-bar" class="combo-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Session & Controls -->
+      <div class="hud-card session-card">
+        <div class="session-stats">
+          <div class="stat-pill">
+            <span class="stat-label">TIME</span>
+            <span id="hud-time" class="stat-val">0:00</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">REPS</span>
+            <span id="hud-reps" class="stat-val">0</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-view" class="icon-btn" title="Toggle Camera View (V)">3rd Person</button>
+          <button id="btn-mute" class="icon-btn" title="Mute Audio (M)">Audio On</button>
+          <button id="btn-pause" class="icon-btn" title="Pause (Esc)">Pause</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-right PiP Webcam Card -->
+    <div id="pip-card" class="pip-card">
+      <div class="pip-header">
+        <span id="cam-status-dot" class="status-dot"></span>
+        <span id="cam-status-text" class="pip-status">Camera Off</span>
+        <button id="btn-toggle-cam" class="pip-btn">Enable Cam</button>
+      </div>
+      <div class="pip-video-wrap">
+        <video id="webcam" autoplay muted playsinline></video>
+        <canvas id="skeleton-canvas"></canvas>
+        <div id="pip-placeholder" class="pip-placeholder">
+          Press <strong>Space</strong> to curl<br />or enable webcam
+        </div>
+      </div>
+      <div class="pip-angles">
+        <span>L: <strong id="angle-left">—°</strong></span>
+        <span>R: <strong id="angle-right">—°</strong></span>
+      </div>
+    </div>
+
+    <div class="hud-hint">
+      Curl or press <kbd>Space</kbd> to cast Lumos · Drag to orbit · <kbd>V</kbd> Camera · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause
+    </div>
+  </div>
+
+  <!-- Countdown Overlay -->
+  <div id="countdown-overlay" class="overlay hidden">
+    <div id="countdown-number" class="countdown-number">3</div>
+    <div class="countdown-sub">Prepare to curl — push back the fog</div>
+  </div>
+
+  <!-- Main Menu Overlay -->
+  <div id="menu-overlay" class="overlay menu-overlay">
+    <div class="modal-card menu-card">
+      <div class="brand-kicker">BROWSER 3D WORKOUT DEFENSE</div>
+      <h1 class="brand-title">LUMOS</h1>
+      <p class="brand-desc">
+        Perform bicep curls to ignite your Lumos aura, push back the encroaching shadow fog,
+        and banish Shadow Wraiths before darkness closes in.
+      </p>
+
+      <div class="menu-buttons">
+        <button id="btn-start-webcam" class="btn btn-primary">Start with Webcam</button>
+        <button id="btn-start-demo" class="btn btn-secondary">Play Demo Mode (Spacebar)</button>
+      </div>
+
+      <div class="menu-settings">
+        <div class="setting-item">
+          <label for="setting-arm">Track Arm</label>
+          <select id="setting-arm">
+            <option value="both">Both Arms</option>
+            <option value="left">Left Only</option>
+            <option value="right">Right Only</option>
+          </select>
+        </div>
+        <div class="setting-item">
+          <label for="setting-curl">Curl Top (°)</label>
+          <input id="setting-curl" type="number" min="20" max="90" step="5" value="55" />
+        </div>
+        <div class="setting-item">
+          <label for="setting-extend">Extend Min (°)</label>
+          <input id="setting-extend" type="number" min="110" max="175" step="5" value="145" />
+        </div>
+      </div>
+
+      <div class="history-section">
+        <div class="history-header">
+          <span>Recent Sessions</span>
+          <a href="bicep-tracker.html" class="tracker-link">Standalone Rep Counter →</a>
+        </div>
+        <ul id="session-history" class="history-list">
+          <li class="history-empty">No sessions recorded yet.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="modal-card compact-card">
+      <h2 class="modal-title">PAUSED</h2>
+      <div class="menu-buttons">
+        <button id="btn-resume" class="btn btn-primary">Resume</button>
+        <button id="btn-pause-restart" class="btn btn-secondary">Restart</button>
+        <button id="btn-pause-menu" class="btn btn-ghost">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <div class="brand-kicker danger-text">THE DARKNESS PREVAILED</div>
+      <h2 class="modal-title">GAME OVER</h2>
+      <p id="gameover-reason" class="brand-desc">Your Lumos light faded completely.</p>
+
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <span class="summary-label">FINAL SCORE</span>
+          <span id="go-score" class="summary-val accent">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">SURVIVED</span>
+          <span id="go-time" class="summary-val">0:00</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">TOTAL REPS</span>
+          <span id="go-reps" class="summary-val">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">MAX COMBO</span>
+          <span id="go-combo" class="summary-val">0</span>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-label">BANISHED</span>
+          <span id="go-banished" class="summary-val">0</span>
+        </div>
+      </div>
+
+      <div class="menu-buttons">
+        <button id="btn-retry" class="btn btn-primary">Play Again</button>
+        <button id="btn-go-menu" class="btn btn-secondary">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TensorFlow.js + MoveNet (global window.poseDetection) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.16.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+  <script type="module" src="game/main.js"></script>
+</body>
+</html>
