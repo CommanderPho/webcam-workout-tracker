@@ -561,9 +561,13 @@ kbd {
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
   text-align: left;
+}
+
+.setting-item.hidden {
+  display: none;
 }
 
 .setting-item label {

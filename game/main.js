@@ -4,10 +4,14 @@ import { ArenaBuilder } from './scene/arena.js';
 import { FogRing } from './scene/fogRing.js';
 import { EnemySystem } from './scene/enemies.js';
 import { LumosVFX } from './scene/vfx.js';
-import { CurlDetector } from './input/curlDetector.js';
+import { ExerciseDetector } from './input/curlDetector.js';
 import { AudioSystem } from './audio/audioSystem.js';
 
 const HISTORY_STORAGE_KEY = 'lumos_workout_sessions_v1';
+const REP_REWARDS = {
+  curl: { points: 100, lumos: 0.5 },
+  shake: { points: 40, lumos: 0.2 },
+};
 
 // === DOM ===
 const canvas = document.getElementById('game-canvas');
@@ -46,9 +50,14 @@ const pipPlaceholder = document.getElementById('pip-placeholder');
 const angleLeftEl = document.getElementById('angle-left');
 const angleRightEl = document.getElementById('angle-right');
 
+const settingMode = document.getElementById('setting-mode');
 const settingArm = document.getElementById('setting-arm');
 const settingCurl = document.getElementById('setting-curl');
 const settingExtend = document.getElementById('setting-extend');
+const settingShakeAmp = document.getElementById('setting-shake-amp');
+const curlSettingItems = document.querySelectorAll('.setting-curl');
+const shakeSettingItems = document.querySelectorAll('.setting-shake');
+const countdownSub = document.getElementById('countdown-sub');
 const sessionHistoryEl = document.getElementById('session-history');
 
 // === THREE.JS SETUP ===
@@ -69,11 +78,12 @@ const enemies = new EnemySystem(scene, sim, fogRing);
 const vfx = new LumosVFX(scene, sim);
 const audio = new AudioSystem(sim);
 
-const curlDetector = new CurlDetector({
+const exerciseDetector = new ExerciseDetector({
   videoEl: document.getElementById('webcam'),
   canvasEl: document.getElementById('skeleton-canvas'),
-  onRep: () => {
-    sim.registerRep(100, 0.5);
+  onRep: (_source, exerciseType = 'curl') => {
+    const reward = REP_REWARDS[exerciseType] || REP_REWARDS.curl;
+    sim.registerRep(reward.points, reward.lumos);
   },
   onAngles: (l, r) => {
     angleLeftEl.textContent = l != null ? `${l}°` : '—°';
@@ -82,10 +92,24 @@ const curlDetector = new CurlDetector({
   onStatus: (label, active) => {
     camStatusText.textContent = label;
     camStatusDot.classList.toggle('active', active);
-    pipPlaceholder.classList.toggle('hidden', curlDetector.running);
-    btnToggleCam.textContent = curlDetector.running ? 'Disable Cam' : 'Enable Cam';
+    pipPlaceholder.classList.toggle('hidden', exerciseDetector.running);
+    btnToggleCam.textContent = exerciseDetector.running ? 'Disable Cam' : 'Enable Cam';
   },
 });
+
+function exerciseGoLabel() {
+  const mode = exerciseDetector.settings.mode;
+  if (mode === 'shake') return 'SHAKE!';
+  if (mode === 'both') return 'REP!';
+  return 'CURL!';
+}
+
+function exercisePrepCopy() {
+  const mode = exerciseDetector.settings.mode;
+  if (mode === 'shake') return 'Prepare to shake — push back the fog';
+  if (mode === 'both') return 'Prepare to curl or shake — push back the fog';
+  return 'Prepare to curl — push back the fog';
+}
 
 // === CAMERA CONTROLLER ===
 let isFirstPerson = false;
@@ -204,7 +228,8 @@ sim.bus.on('repCompleted', ({ points, multiplier }) => {
 });
 
 sim.bus.on('countdownTick', (remaining) => {
-  countdownNumber.textContent = remaining > 0.2 ? String(Math.ceil(remaining)) : 'CURL!';
+  countdownNumber.textContent =
+    remaining > 0.2 ? String(Math.ceil(remaining)) : exerciseGoLabel();
 });
 
 sim.bus.on('gameStateChanged', (state) => {
@@ -216,6 +241,7 @@ sim.bus.on('gameStateChanged', (state) => {
 
   if (state === GameState.Countdown) {
     countdownNumber.textContent = '3';
+    if (countdownSub) countdownSub.textContent = exercisePrepCopy();
     fogRing.reset(sim.lumos.initialRadius);
     enemies.reset(clockElapsed);
   } else if (state === GameState.GameOver) {
@@ -230,20 +256,34 @@ sim.bus.on('gameStateChanged', (state) => {
 });
 
 // === SETTINGS & UI CONTROLS ===
-function applySettings() {
-  curlDetector.settings.arm = settingArm.value;
-  curlDetector.settings.curlTop = Number(settingCurl.value) || 55;
-  curlDetector.settings.extendMin = Number(settingExtend.value) || 145;
+function syncSettingVisibility() {
+  const mode = settingMode.value;
+  const showCurl = mode === 'curl' || mode === 'both';
+  const showShake = mode === 'shake' || mode === 'both';
+  for (const el of curlSettingItems) el.classList.toggle('hidden', !showCurl);
+  for (const el of shakeSettingItems) el.classList.toggle('hidden', !showShake);
 }
 
+function applySettings() {
+  exerciseDetector.settings.mode = settingMode.value;
+  exerciseDetector.settings.arm = settingArm.value;
+  exerciseDetector.settings.curlTop = Number(settingCurl.value) || 55;
+  exerciseDetector.settings.extendMin = Number(settingExtend.value) || 145;
+  exerciseDetector.settings.shakeAmplitude = Number(settingShakeAmp.value) || 0.05;
+  syncSettingVisibility();
+}
+
+settingMode.addEventListener('change', applySettings);
 settingArm.addEventListener('change', applySettings);
 settingCurl.addEventListener('change', applySettings);
 settingExtend.addEventListener('change', applySettings);
+settingShakeAmp.addEventListener('change', applySettings);
+applySettings();
 
 document.getElementById('btn-start-webcam').addEventListener('click', async () => {
   applySettings();
   audio.ensureStarted();
-  await curlDetector.startWebcam();
+  await exerciseDetector.startWebcam();
   sim.startGame();
 });
 
@@ -282,10 +322,10 @@ btnPause.addEventListener('click', () => {
   else if (sim.state === GameState.Paused) sim.resumeGame();
 });
 btnToggleCam.addEventListener('click', async () => {
-  if (curlDetector.running) {
-    curlDetector.stopWebcam();
+  if (exerciseDetector.running) {
+    exerciseDetector.stopWebcam();
   } else {
-    await curlDetector.startWebcam();
+    await exerciseDetector.startWebcam();
   }
 });
 
@@ -293,7 +333,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     if (sim.state === GameState.Playing) {
       e.preventDefault();
-      curlDetector.triggerManualRep();
+      exerciseDetector.triggerManualRep();
     }
   } else if (e.code === 'Escape') {
     if (sim.state === GameState.Playing) sim.pauseGame();

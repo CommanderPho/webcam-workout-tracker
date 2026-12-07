@@ -1,6 +1,7 @@
 /**
- * Webcam bicep-curl detector using TensorFlow.js + MoveNet (SINGLEPOSE_THUNDER),
- * adapted from bicep-tracker.html, with a Spacebar fallback for camera-less play.
+ * Webcam exercise detector using TensorFlow.js + MoveNet (SINGLEPOSE_THUNDER).
+ * Supports bicep-curl angle FSM and shakeweight-style wrist oscillation reps,
+ * with a Spacebar fallback for camera-less play.
  */
 
 const KP = {
@@ -20,7 +21,7 @@ const SKELETON_PAIRS = [
   [5, 6],
 ];
 
-function calcAngle(A, B, C) {
+export function calcAngle(A, B, C) {
   const baX = A.x - B.x;
   const baY = A.y - B.y;
   const bcX = C.x - B.x;
@@ -32,7 +33,79 @@ function calcAngle(A, B, C) {
   return Math.round((Math.acos(cos) * 180) / Math.PI);
 }
 
-export class CurlDetector {
+/**
+ * Advance a one-dimensional oscillation tracker.
+ * Counts a half-cycle when a peak follows an opposite peak with enough
+ * amplitude and a period inside the shake band.
+ *
+ * @returns {{ counted: boolean, phase: string|null, state: object }}
+ */
+export function advanceShakeOscillator(state, sample, nowMs, opts) {
+  const {
+    amplitude = 0.05,
+    minPeriodMs = 120,
+    maxPeriodMs = 450,
+  } = opts || {};
+
+  const next = {
+    prevSample: sample,
+    prevDir: state.prevDir || 0,
+    lastExtreme: state.lastExtreme ?? null,
+    lastExtremeAt: state.lastExtremeAt ?? 0,
+    lastExtremeKind: state.lastExtremeKind || null,
+  };
+
+  if (state.prevSample == null || !Number.isFinite(sample)) {
+    return { counted: false, phase: null, state: next };
+  }
+
+  const delta = sample - state.prevSample;
+  let dir = next.prevDir;
+  if (delta > 1e-5) dir = 1;
+  else if (delta < -1e-5) dir = -1;
+
+  let counted = false;
+  let phase = null;
+
+  if (dir !== 0 && state.prevDir !== 0 && dir !== state.prevDir) {
+    // Direction flipped → previous sample was a local extreme
+    const extreme = state.prevSample;
+    const kind = state.prevDir > 0 ? 'peak' : 'trough';
+
+    if (
+      next.lastExtreme != null &&
+      next.lastExtremeKind &&
+      next.lastExtremeKind !== kind
+    ) {
+      const amp = Math.abs(extreme - next.lastExtreme);
+      const period = nowMs - next.lastExtremeAt;
+      if (amp >= amplitude && period >= minPeriodMs && period <= maxPeriodMs) {
+        counted = true;
+        phase = 'shake';
+      }
+    }
+
+    next.lastExtreme = extreme;
+    next.lastExtremeAt = nowMs;
+    next.lastExtremeKind = kind;
+    if (!counted) phase = kind;
+  }
+
+  next.prevDir = dir;
+  return { counted, phase, state: next };
+}
+
+function createShakeArmState() {
+  return {
+    prevSample: null,
+    prevDir: 0,
+    lastExtreme: null,
+    lastExtremeAt: 0,
+    lastExtremeKind: null,
+  };
+}
+
+export class ExerciseDetector {
   constructor({ videoEl, canvasEl, onRep, onAngles, onStatus }) {
     this.video = videoEl;
     this.canvas = canvasEl;
@@ -47,16 +120,34 @@ export class CurlDetector {
     this.rafId = null;
 
     this.settings = {
+      mode: 'both', // 'curl' | 'shake' | 'both'
       curlTop: 55,
       extendMin: 145,
       arm: 'both', // 'both' | 'left' | 'right'
       minConfidence: 0.35,
       cooldownMs: 350,
+      shakeAmplitude: 0.05,
+      shakeMinPeriodMs: 120,
+      shakeMaxPeriodMs: 450,
+      shakeCooldownMs: 200,
+      shakeExtendMin: 100,
     };
 
     this.leftStage = 'down';
     this.rightStage = 'down';
-    this.lastRepAt = 0;
+    this.lastCurlRepAt = -Infinity;
+    this.lastShakeRepAt = -Infinity;
+    this.lastRepAt = -Infinity;
+    this.leftShake = createShakeArmState();
+    this.rightShake = createShakeArmState();
+  }
+
+  includesCurl() {
+    return this.settings.mode === 'curl' || this.settings.mode === 'both';
+  }
+
+  includesShake() {
+    return this.settings.mode === 'shake' || this.settings.mode === 'both';
   }
 
   async startWebcam() {
@@ -85,8 +176,7 @@ export class CurlDetector {
       }
 
       this.running = true;
-      this.leftStage = 'down';
-      this.rightStage = 'down';
+      this._resetRepState();
       this.onStatus('Tracking', true);
       this._loop();
       return true;
@@ -119,11 +209,24 @@ export class CurlDetector {
     this.onStatus('Camera Off', false);
   }
 
-  triggerManualRep() {
+  triggerManualRep(exerciseType = 'curl') {
     const now = performance.now();
     if (now - this.lastRepAt < 180) return;
     this.lastRepAt = now;
-    this.onRep('keyboard');
+    const type =
+      exerciseType === 'shake'
+        ? 'shake'
+        : this.includesCurl()
+          ? 'curl'
+          : 'shake';
+    this.onRep('keyboard', type);
+  }
+
+  _resetRepState() {
+    this.leftStage = 'down';
+    this.rightStage = 'down';
+    this.leftShake = createShakeArmState();
+    this.rightShake = createShakeArmState();
   }
 
   async _loop() {
@@ -156,7 +259,14 @@ export class CurlDetector {
               ? calcAngle(rs, re, rw)
               : null;
 
-          const phase = this._processAngles(lAngle, rAngle);
+          let phase = null;
+          if (this.includesCurl()) {
+            phase = this._processAngles(lAngle, rAngle) || phase;
+          }
+          if (this.includesShake()) {
+            phase = this._processShake(kps, lAngle, rAngle) || phase;
+          }
+
           this.onAngles(lAngle, rAngle, phase);
           this.onStatus('Tracking', true);
         } else {
@@ -193,10 +303,79 @@ export class CurlDetector {
 
     if (repCounted) {
       const now = performance.now();
-      if (now - this.lastRepAt >= cooldownMs) {
+      if (now - this.lastCurlRepAt >= cooldownMs) {
+        this.lastCurlRepAt = now;
         this.lastRepAt = now;
-        this.onRep('webcam');
+        this.onRep('webcam', 'curl');
       }
+    }
+    return phase;
+  }
+
+  _wristSignal(shoulder, wrist, frameHeight) {
+    if (!shoulder || !wrist || !frameHeight) return null;
+    // Primary shake axis in a front-facing webcam: vertical wrist motion
+    // relative to the shoulder, normalized by frame height.
+    return (wrist.y - shoulder.y) / frameHeight;
+  }
+
+  _processShake(keypoints, leftAngle, rightAngle) {
+    const {
+      arm,
+      minConfidence,
+      shakeAmplitude,
+      shakeMinPeriodMs,
+      shakeMaxPeriodMs,
+      shakeCooldownMs,
+      shakeExtendMin,
+    } = this.settings;
+
+    const now = performance.now();
+    const frameHeight = this.video.videoHeight || 480;
+    let phase = null;
+    let repCounted = false;
+
+    const handleArm = (side, angle) => {
+      const shoulder = keypoints[side === 'left' ? KP.leftShoulder : KP.rightShoulder];
+      const wrist = keypoints[side === 'left' ? KP.leftWrist : KP.rightWrist];
+      const stateKey = side === 'left' ? 'leftShake' : 'rightShake';
+
+      if (
+        !shoulder ||
+        !wrist ||
+        shoulder.score < minConfidence ||
+        wrist.score < minConfidence
+      ) {
+        return;
+      }
+
+      // Keep elbows mostly extended so slow curls are not counted as shakes.
+      if (angle != null && angle < shakeExtendMin) {
+        this[stateKey] = createShakeArmState();
+        return;
+      }
+
+      const sample = this._wristSignal(shoulder, wrist, frameHeight);
+      if (sample == null) return;
+
+      const result = advanceShakeOscillator(this[stateKey], sample, now, {
+        amplitude: shakeAmplitude,
+        minPeriodMs: shakeMinPeriodMs,
+        maxPeriodMs: shakeMaxPeriodMs,
+      });
+      this[stateKey] = result.state;
+      if (result.phase) phase = result.phase;
+      if (result.counted) repCounted = true;
+    };
+
+    if (arm === 'both' || arm === 'left') handleArm('left', leftAngle);
+    if (arm === 'both' || arm === 'right') handleArm('right', rightAngle);
+
+    if (repCounted && now - this.lastShakeRepAt >= shakeCooldownMs) {
+      this.lastShakeRepAt = now;
+      this.lastRepAt = now;
+      this.onRep('webcam', 'shake');
+      phase = 'shake';
     }
     return phase;
   }
@@ -236,3 +415,6 @@ export class CurlDetector {
     }
   }
 }
+
+/** Alias kept for older imports. */
+export { ExerciseDetector as CurlDetector };

@@ -10,7 +10,7 @@ The standalone rep counter remains available at `http://localhost:8080/bicep-tra
 
 # Browser 3D Game — Lumos
 Pivoted from the Unity/Meta Quest 2 prototype (`EXTERNAL/meta-quest-workout-fog-game`) into a zero-build 3D WebGL browser game powered by **Three.js** + **TensorFlow.js MoveNet**:
-- **Webcam & Demo Input**: Tracks bicep curls via webcam MoveNet pose detection (with PiP skeleton overlay and configurable thresholds) or `Space` in Demo Mode.
+- **Webcam & Demo Input**: Tracks bicep curls and shakeweight-style shakes via webcam MoveNet pose detection (Exercise Mode: Curl / Shakeweight / Both, PiP skeleton overlay, configurable thresholds) or `Space` in Demo Mode. Shake reps award fewer points than curls so rapid oscillations stay balanced in the combo economy.
 - **Core Loop**: Each rep builds Tony-Hawk-style combo multipliers (`x1` → `x8`), expands your golden **Lumos** light radius, and pushes back the GLSL volumetric shadow fog.
 - **Shadow Wraiths**: Emerge from the fog ring and dissolve when exposed to Lumos light; contact or fog encroachment drains HP while active combos regenerate HP.
 - **Procedural Audio & History**: Synthesized Web Audio SFX + adaptive bass/tension drone, with workout sessions saved to `localStorage`.
