@@ -101,7 +101,7 @@
         <video id="webcam" autoplay muted playsinline></video>
         <canvas id="skeleton-canvas"></canvas>
         <div id="pip-placeholder" class="pip-placeholder">
-          Press <strong>Space</strong> to curl<br />or enable webcam
+          Press <strong>Space</strong> for a rep<br />or enable webcam
         </div>
       </div>
       <div class="pip-angles">
@@ -111,14 +111,14 @@
     </div>
 
     <div class="hud-hint">
-      Curl or press <kbd>Space</kbd> to cast Lumos · Drag to orbit · <kbd>V</kbd> Camera · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause
+      Curl, shake, or press <kbd>Space</kbd> to cast Lumos · Drag to orbit · <kbd>V</kbd> Camera · <kbd>M</kbd> Mute · <kbd>Esc</kbd> Pause
     </div>
   </div>
 
   <!-- Countdown Overlay -->
   <div id="countdown-overlay" class="overlay hidden">
     <div id="countdown-number" class="countdown-number">3</div>
-    <div class="countdown-sub">Prepare to curl — push back the fog</div>
+    <div id="countdown-sub" class="countdown-sub">Prepare to curl — push back the fog</div>
   </div>
 
   <!-- Main Menu Overlay -->
@@ -127,8 +127,8 @@
       <div class="brand-kicker">BROWSER 3D WORKOUT DEFENSE</div>
       <h1 class="brand-title">LUMOS</h1>
       <p class="brand-desc">
-        Perform bicep curls to ignite your Lumos aura, push back the encroaching shadow fog,
-        and banish Shadow Wraiths before darkness closes in.
+        Perform bicep curls or shakeweight-style shakes to ignite your Lumos aura, push back the
+        encroaching shadow fog, and banish Shadow Wraiths before darkness closes in.
       </p>
 
       <div class="menu-buttons">
@@ -138,6 +138,14 @@
 
       <div class="menu-settings">
         <div class="setting-item">
+          <label for="setting-mode">Exercise Mode</label>
+          <select id="setting-mode">
+            <option value="both" selected>Both</option>
+            <option value="curl">Curl Only</option>
+            <option value="shake">Shakeweight Only</option>
+          </select>
+        </div>
+        <div class="setting-item">
           <label for="setting-arm">Track Arm</label>
           <select id="setting-arm">
             <option value="both">Both Arms</option>
@@ -145,13 +153,17 @@
             <option value="right">Right Only</option>
           </select>
         </div>
-        <div class="setting-item">
+        <div class="setting-item setting-curl">
           <label for="setting-curl">Curl Top (°)</label>
           <input id="setting-curl" type="number" min="20" max="90" step="5" value="55" />
         </div>
-        <div class="setting-item">
+        <div class="setting-item setting-curl">
           <label for="setting-extend">Extend Min (°)</label>
           <input id="setting-extend" type="number" min="110" max="175" step="5" value="145" />
+        </div>
+        <div class="setting-item setting-shake">
+          <label for="setting-shake-amp">Shake Amplitude</label>
+          <input id="setting-shake-amp" type="number" min="0.02" max="0.15" step="0.01" value="0.05" />
         </div>
       </div>
 
